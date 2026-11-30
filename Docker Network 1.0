@@ -59,6 +59,23 @@ It's messy and can cause conflicts, so the external network method above is the 
 When you see two Compose files, check the networks section of each. If they don't share an external: true network with the same name, they won't communicate. 
 The fix is always: docker network create <name> + external: true in both files.
 
+--By default all services are added to a network called default. 
+The default network can be configured and this makes it possible to connect to an external network by default as well:
+services:
+  db:
+    image: postgres:18.1-alpine
+
+networks:
+  default:
+    external:
+      name: the-database-network 
+
+By defining a networks entry named default with external: true and a name, you are telling Compose: "Do not create a new network for this project. 
+Instead, use the existing network the-database-network as the project's default network."
+Since the db service does not explicitly specify a networks list, it will automatically attach to this overridden default network. 
+This is useful when you want your db container to join a pre-existing network shared with other services or projects 
+(for example, if another Compose project or a standalone container is already connected to the-database-network).
+
 What is a reverse proxy?
 A reverse proxy is a server that sits between users (clients) and your application servers.
 Instead of users connecting directly to your application, they connect to the reverse proxy. The proxy then forwards their requests to the correct application.
