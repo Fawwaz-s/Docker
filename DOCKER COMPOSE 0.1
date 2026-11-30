@@ -109,6 +109,52 @@ services:
     
 Running '*docker compose up for the first time creates a volume. Docker reuses the same volume when you run the command subsequently.
 
+volumes:
+  - /var/run/docker.sock:/tmp/docker.sock:ro
+  #It means: take the Docker socket from the host and make it available inside the container at /tmp/docker.sock; do not allow the container to modify that socket file itself.
+Break it down
+/var/run/docker.sock : /tmp/docker.sock : ro
+       host path          container path     read-only
+# /var/run/docker.sock is the special file on your computer that Docker uses to communicate with the Docker daemon.
+# /tmp/docker.sock is where that same socket appears inside the container.
+# :ro means read-only for the mounted file.
+:ro can be used with any file or folder you mount into a container when you want the container to read it but not change it. It means read-only
+basic syntax: 
+volumes:
+  - HOST_PATH:CONTAINER_PATH:ro  #The container can open and read CONTAINER_PATH, but if it tries to create, edit, or delete files there, it gets a permission error.
+
+Common uses #Use :ro when the container only needs to consume data:
+Use case                            	Example
+Configuration files               	- ./config.yaml:/app/config.yaml:ro
+Static website files              	- ./public:/usr/share/nginx/html:ro
+SSL certificates                  	- ./certs:/etc/nginx/certs:ro
+Source code during testing	        - .:/app:ro
+Docker socket	                     - /var/run/docker.sock:/tmp/docker.sock:ro
+Database initialization scripts	   - ./init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+Read-only shared data	             - ./data:/data:ro
+
+eg.
+services:
+  app:
+    image: my-app
+    volumes:
+      - ./config.yaml:/app/config.yaml:ro  #The app can read config.yaml, but cannot overwrite it.
+
+Docker run examples 
+docker run -v "$(pwd)/config.yaml:/app/config.yaml:ro" my-app
+Or with the longer --mount syntax:
+docker run \
+  --mount type=bind,source="$(pwd)/config.yaml",target=/app/config.yaml,readonly \
+  my-app
+Docker accepts both ro and readonly; they mean the same thing.
+
+What :ro does not do
+:ro only makes the mounted path read-only. It does not make the whole container read-only.
+For example, this makes /app read-only:
+volumes:
+  - .:/app:ro
+But the container can still write to other writable locations, such as /tmp, unless you configure the container filesystem itself as read-only.
+Use normal read-write mounts when the container must save changes, such as an app writing logs or a database storing data. Docker mounts bind mounts and volumes as read-write by default unless you add ro or readonly.
 
 Command	                                  What it does
 docker compose up                              	Creates and starts all services (attached). Add -d for background .
