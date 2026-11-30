@@ -65,7 +65,7 @@ Flag	                 What it does
 --rm	                       Removes the container after the command exits. Essential for one-off tasks so you don't accumulate dead containers.
 --no-deps	                   Doesn't start dependency services.
 -e, --env <key=value>	       Sets an environment variable for this run only.
--T                          	Disables pseudo-TTY allocation (useful in scripts/CI).
+-T                          	Disables pseudo-TTY allocation (useful in scripts/CI). 
 Key distinction from the Docker FAQ: up starts the whole project; run is for "one-off or adhoc tasks" and only starts dependencies of the named service .
 
 Quick Reference: Which Flag for Which Symptom
