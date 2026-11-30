@@ -148,3 +148,14 @@ Here's what happens:
 6. NGINX receives the request and forwards it to the frontend container on port 8000.
 7. The application responds, and NGINX sends the response back to the user.
 #NGINX does not forward the request using the container name alone. It uses the Docker networking information to reach the correct container.
+
+Why remove the ports binding from frontend?
+Normally, you might publish a container port like this:
+ports:
+  - "8000:8000"
+That makes the application accessible through port 8000 on the Docker host. With a reverse proxy, you generally don't need to publish every application's port.
+Instead:
+- Publish ports 80 and 443 on the proxy.
+- Let NGINX communicate with the applications over the Docker network.
+- Keep the application ports internal.
+This gives you one public entry point rather than exposing every application separately.
