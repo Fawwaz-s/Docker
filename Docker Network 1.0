@@ -56,5 +56,78 @@ docker compose -f app-b/docker-compose.yml --project-name shared up -d
 # This forces Docker to treat them as a single project, creating one shared default network. 
 It's messy and can cause conflicts, so the external network method above is the proper engineering solution.
 
+When you see two Compose files, check the networks section of each. If they don't share an external: true network with the same name, they won't communicate. 
+The fix is always: docker network create <name> + external: true in both files.
 
-When you see two Compose files, check the networks section of each. If they don't share an external: true network with the same name, they won't communicate. The fix is always: docker network create <name> + external: true in both files.
+What is a reverse proxy?
+A reverse proxy is a server that sits between users (clients) and your application servers.
+Instead of users connecting directly to your application, they connect to the reverse proxy. The proxy then forwards their requests to the correct application.
+A reverse proxy does something similar with network requests, imagine you have two applications:
+- app.example.com → frontend application
+- api.example.com → backend API
+Both can receive traffic through the same reverse proxy, which directs each request to the appropriate application.
+
+Reverse proxies are a standard part of modern web infrastructure, especially when several applications or services need to be accessible through one entry point.
+Common technologies include:
+- NGINX – widely used as a web server and reverse proxy.
+- HAProxy – widely used for load balancing and proxying.
+- Traefik – particularly popular in Docker and Kubernetes environments.
+- Envoy – common in microservices and service-mesh architecture ..................etc
+
+A reverse proxy can provide:
+- Routing requests to the correct application.
+- HTTPS termination (handling TLS certificates and encrypted connections).
+- Load balancing across multiple application instances.
+- Hiding internal application ports from direct public access.
+- Centralised access control and other security features.
+
+nginx-proxy: is a Docker-based solution that combines NGINX with automatic container discovery. Normally, configuring NGINX requires you to manually specify 
+which domain should route to which application and port. nginx-proxy automates much of that configuration, It watches Docker for containers and 
+reads their environment variables to determine where incoming requests should go 
+imagine you have:
+Container                         	Environment variable
+Frontend                       	VIRTUAL_HOST=example.com
+Backend	                        VIRTUAL_HOST=api.example.com
+- VIRTUAL_HOST and VIRTUAL_PORT
+VIRTUAL_HOST — which domain should this container respond to? It tells nginx-proxy which hostname should be routed to that container.
+e.g frontend
+environment:
+  - VIRTUAL_HOST=example.com   #This tells the proxy: "When someone visits example.com, send their request to this container."
+and for backend
+environment:
+  - VIRTUAL_HOST=api.example.com  #This tells the proxy: "When someone visits api.example.com, send their request to this container."
+
+- VIRTUAL_PORT — which port inside the container should receive the request? Your application might listen on port 8080 inside its container.
+You tell the proxy:
+environment:
+  - VIRTUAL_PORT=8080 #This tells the proxy: "Forward requests to port 8080 inside this container."
+The port is the application's internal container port, not necessarily a port published on your host machine.
+Putting them together, Imagine your container runs an application listening on port 8000.
+services:
+  frontend:
+    image: traefik/whoami
+    environment:
+      - VIRTUAL_HOST=whoami.example.com 
+      - VIRTUAL_PORT=8000
+the proxy now has two important pieces of information:
+Variable	Meaning
+VIRTUAL_HOST	Which domain points to this container?
+VIRTUAL_PORT	Which internal port should receive the request?
+# One important detail: VIRTUAL_PORT can often be omitted if the container exposes only one port that nginx-proxy can detect. Specifying it explicitly removes ambiguity.
+
+How does it actually work when a request arrives?
+Let's follow a request step by step.
+Suppose you have:
+- A proxy frontend container running NGINX.
+- A backend application container.
+- Both containers connected to the same Docker network.
+
+Here's what happens:
+1. Docker starts the frontend container. It makes its environment variables available to the container.
+2. nginx-proxy detects the container through the Docker socket.
+3. Its configuration generator, docker-gen, reads the container information and generates NGINX configuration.
+4. NGINX uses that configuration to associate whoami.example.com with the container's internal IP address and port 8000.
+5. A user requests http://whoami.example.com.
+6. NGINX receives the request and forwards it to the frontend container on port 8000.
+7. The application responds, and NGINX sends the response back to the user.
+#NGINX does not forward the request using the container name alone. It uses the Docker networking information to reach the correct container.
