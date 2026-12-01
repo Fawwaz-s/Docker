@@ -144,8 +144,8 @@ services:
       POSTGRES_DB: my_database
     secrets:
       - db-password....
----ON GRAND SCALE, SCENARIO INVOLVES TWO DB MANAGEMENT INTERFACE (postgres and adminer)
-Adminer is a lightweight web interface that lets you connect to a database and manage it without having to type every SQL command in a terminal.
+---ON GRAND SCALE, SCENARIO INVOLVES MULTIPLE APPS
+Redmine is an application used by teams to manage projects, tasks, bugs and support-related issues. like Jira
 
 services:
   db:
@@ -179,4 +179,4 @@ volumes:   #all files used in volumes are always declared at volumes service. in
       Optionally, limit the number of restart retries the Docker daemon attempts. # on-failure:3
    - unless-stopped: The policy restarts the container irrespective of the exit code but stops restarting when the service is stopped or removed.
 # for more info on depends_on : https://docs.docker.com/reference/compose-file/services/#depends_on 
-
+AFTER *docker compose up => goto http://localhost:9999 to use the application with on the browser
