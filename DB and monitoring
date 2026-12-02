@@ -148,26 +148,47 @@ services:
 Redmine is an application used by teams to manage projects, tasks, bugs and support-related issues. like Jira
 
 services:
-  db:
-    image: postgres:18
-    restart: unless-stopped #explained below
-    environment:
-      POSTGRES_PASSWORD: /run/secrets/db-password
-    container_name: db_redmine
-    volumes:
-      - database:/var/lib/postgresql
-  redmine:
-    image: redmine:6.1
-    environment:
-      - REDMINE_DB_POSTGRES=db
-      - REDMINE_DB_PASSWORD=/run/secrets/db-password
+  frontend:
+    build:
+      context: ../example-app
+      dockerfile: frontend/Dockerfile.frontend
     ports:
-      - 9999:3000
-    depends_on: 
-      - db
-    volumes:
-      - files:/usr/src/redmine/files
+      - "5001:5001"
 
+  backend:
+    build:
+      context: ../example-app
+      dockerfile: backend/Dockerfile.backend
+    environment: # each environment should always have its dependecies declared as in other services 
+      - REDIS_HOST=redis
+      - POSTGRES_HOST=db  # without, I ran into 504 error, "http://localhost:8080/ping?postgres=true"
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+      - POSTGRES_DB=postgres
+
+    depends_on:
+      - redis
+      - db
+    ports:
+      - "8080:8080"
+
+  redis:
+    image: redis:alpine
+
+  db:
+    image: postgres:latest
+    restart: unless-stopped
+    environment:
+      - POSTGRES_HOST=db
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+      - POSTGRES_DB=postgres
+
+  adminer:
+    image: adminer
+    restart: always
+    ports:
+      - 8084:8080
 volumes:   #all files used in volumes are always declared at volumes service. in this case: files and database
   database:
   files:
@@ -180,3 +201,20 @@ volumes:   #all files used in volumes are always declared at volumes service. in
    - unless-stopped: The policy restarts the container irrespective of the exit code but stops restarting when the service is stopped or removed.
 # for more info on depends_on : https://docs.docker.com/reference/compose-file/services/#depends_on 
 AFTER *docker compose up => goto http://localhost:9999 to use the application with on the browser
+
+ADMINER is a database management interface that works so we don't use the CLI, This is added to the services of above
+adminer:
+  image: adminer:5
+  restart: always
+  environment:
+    - REDMINE_DB_POSTGRES=db
+  ports:    #8083 is the port you use in your browser or from your computer. & 8080 is the port your application listens on inside the container.
+    - 8083:8080
+# the applcation is accessed via the browser at :http://localhost:8083
+# Because Adminer and PostgreSQL are separate containers. Docker Compose creates a shared network for the services. 
+# The service name db acts as a hostname, allowing Adminer to find PostgreSQL. You also don't need ports on PostgreSQL for Adminer to communicate with it. 
+# They're communicating internally over Docker's network.
+ALSO
+# Adminer actually assumes that the database has DNS name db so with this name selection, we didn't have to specify anything.
+# If the database has some other name, we have to pass it to adminer using an environment variable
+
