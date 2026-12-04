@@ -159,9 +159,9 @@ services:
     build:
       context: ../example-app
       dockerfile: backend/Dockerfile.backend
-    environment: # each environment should always have its dependecies declared as in other services 
+    environment:
       - REDIS_HOST=redis
-      - POSTGRES_HOST=db  # without, I ran into 504 error, "http://localhost:8080/ping?postgres=true"
+      - POSTGRES_HOST=db
       - POSTGRES_USER=postgres
       - POSTGRES_PASSWORD=postgres
       - POSTGRES_DB=postgres
@@ -176,20 +176,27 @@ services:
     image: redis:alpine
 
   db:
-    image: postgres:latest
+    image: postgres:18.1-alpine
     restart: unless-stopped
     environment:
       - POSTGRES_HOST=db
       - POSTGRES_USER=postgres
       - POSTGRES_PASSWORD=postgres
-      - POSTGRES_DB=postgres
+      - POSTGRES_DATABASE=postgres
+    volumes:
+      - ./database:/var/lib/postgresql #THIS ./database: instead of database: is a bind volume, it doesnt need a high-level service defined below unlike named volume.
 
   adminer:
     image: adminer
     restart: always
     ports:
-      - 8084:8080
-volumes:   #all files used in volumes are always declared at volumes service. in this case: files and database
+      - "8084:8080"
+    depends_on:
+      - db
+
+#THE VOLUME BELOW IS A NAMED VOLUME, THEY NEEDS A TOP-LEVEL SERVICE (VOLUME) TO BE CREATED LIKE THE ONE BELOW WITH ALL VOLUME DEFINED
+
+volumes:   
   database:
   files:
 
